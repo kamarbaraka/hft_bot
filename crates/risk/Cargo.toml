@@ -1,0 +1,21 @@
+[package]
+name = "risk"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "hft_risk"
+path = "src/lib.rs"
+
+[dependencies]
+hft_core = { path = "../core", package = "core" }
+hft_signal = { path = "../signal", package = "signal" }
+hft_strategy = { path = "../strategy", package = "strategy" }
+tracing = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+futures = "0.3"
+tokio-stream = { version = "0.1", features = ["sync"] }
+ahash = "0.8"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
