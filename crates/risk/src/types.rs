@@ -1,6 +1,7 @@
 use hft_strategy::types::Decision;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RiskRejectReason {
     CircuitBreaker,
     RateLimited,
@@ -13,7 +14,7 @@ pub enum RiskRejectReason {
     InvalidInput,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum RiskVerdict {
     Approved(Decision),
     Rejected { decision: Decision, reason: RiskRejectReason },

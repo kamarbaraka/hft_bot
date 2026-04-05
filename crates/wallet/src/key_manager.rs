@@ -1,6 +1,5 @@
 use crate::error::{Result, WalletError};
 use solana_sdk::signature::{Keypair, Signer};
-use zeroize::Zeroize;
 use hft_execution::signer::Signer as ExecutionSigner;
 use hft_execution::error::Result as ExecutionResult;
 
@@ -17,9 +16,6 @@ impl KeyManager {
         let keypair = Keypair::from_bytes(&key_bytes)
             .map_err(|_| WalletError::Config("Invalid SOLANA private key bytes"))?;
             
-        // Zeroize the intermediate buffer
-        key_bytes.zeroize();
-        
         Ok(Self { keypair })
     }
 

@@ -1,0 +1,29 @@
+[package]
+name = "persistence"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "hft_persistence"
+path = "src/lib.rs"
+
+[dependencies]
+hft_core = { path = "../core", package = "core" }
+hft_strategy = { path = "../strategy", package = "strategy" }
+hft_risk = { path = "../risk", package = "risk" }
+hft_execution = { path = "../execution", package = "execution" }
+tracing = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "fs", "io-util"] }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0"
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4", "with-uuid-1"] }
+postgres-types = { version = "0.2", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.0", features = ["v4", "serde"] }
+async-trait = "0.1"
+futures = "0.3"
+ahash = "0.8"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "test-util"] }
+tempfile = "3.8"

@@ -12,6 +12,7 @@ hft_core = { path = "../core", package = "core" }
 hft_signal = { path = "../signal", package = "signal" }
 hft_strategy = { path = "../strategy", package = "strategy" }
 tracing = "0.1"
+serde = { version = "1.0.228", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 ahash = "0.8"
 

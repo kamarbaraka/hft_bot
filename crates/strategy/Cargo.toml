@@ -12,6 +12,7 @@ hft_core = { path = "../core", package = "core" }
 hft_market_data = { path = "../market-data", package = "market_data" }
 hft_signal = { path = "../signal", package = "signal" }
 tracing = "0.1"
+serde = { version = "1.0.228", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [dev-dependencies]
