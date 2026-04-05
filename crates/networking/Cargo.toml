@@ -1,0 +1,26 @@
+[package]
+name = "networking"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "hft_networking"
+path = "src/lib.rs"
+
+[dependencies]
+hft_core = { path = "../core", package = "core" }
+tracing = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+solana-client = "1.18"
+solana-sdk = "1.18"
+reqwest = { version = "0.11", features = ["json", "rustls-tls"] }
+async-trait = "0.1"
+futures = "0.3"
+ahash = "0.8"
+arc-swap = "1.6"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "test-util"] }
+mockito = "1.2"
