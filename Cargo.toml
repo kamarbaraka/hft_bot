@@ -8,4 +8,4 @@ hft_core = { path = "crates/core", package = "core" }
 tracing = "0.1"
 
 [workspace]
-members = [".", "crates/core", "crates/market-data", "crates/signal", "crates/strategy"]
+members = [".", "crates/core", "crates/market-data", "crates/signal", "crates/strategy", "crates/execution"]

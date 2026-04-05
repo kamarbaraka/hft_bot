@@ -1,0 +1,19 @@
+[package]
+name = "execution"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "hft_execution"
+path = "src/lib.rs"
+
+[dependencies]
+hft_core = { path = "../core", package = "core" }
+hft_signal = { path = "../signal", package = "signal" }
+hft_strategy = { path = "../strategy", package = "strategy" }
+tracing = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+ahash = "0.8"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
