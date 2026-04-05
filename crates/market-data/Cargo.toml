@@ -1,0 +1,17 @@
+[package]
+name = "market_data"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "hft_market_data"
+path = "src/lib.rs"
+
+[dependencies]
+hft_core = { path = "../core", package = "core" }
+tracing = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+crossbeam-queue = "0.3"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
