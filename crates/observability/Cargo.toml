@@ -1,0 +1,22 @@
+[package]
+name = "observability"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "hft_observability"
+path = "src/lib.rs"
+
+[dependencies]
+hft_core = { path = "../core", package = "core" }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json", "chrono"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+crossbeam-queue = "0.3"
+ahash = "0.8"
+chrono = "0.4"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "test-util"] }
