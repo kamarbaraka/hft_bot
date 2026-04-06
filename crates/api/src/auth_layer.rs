@@ -2,7 +2,7 @@ use axum::{http::{Request, StatusCode}, response::Response};
 use tower::{Layer, Service};
 use std::{task::{Context, Poll}, pin::Pin};
 use jsonwebtoken::{DecodingKey, Validation, decode, Algorithm};
-use crate::auth::{JwtState, Claims};
+use crate::auth::{JwtState, Claims, TokenIdentity};
 
 #[derive(Clone)]
 pub struct AuthLayer {
@@ -47,7 +47,10 @@ where
                 if h.starts_with("Bearer ") {
                     let token = &h[7..];
                     if let Ok(data) = decode::<Claims>(token, &DecodingKey::from_secret(jwt.secret.as_bytes()), &Validation::new(Algorithm::HS256)) {
-                        req.extensions_mut().insert(data.claims.sub);
+                        let sub = data.claims.sub.clone();
+                        let jti = data.claims.jti.clone();
+                        req.extensions_mut().insert(sub.clone());
+                        req.extensions_mut().insert(TokenIdentity{ sub, jti });
                         return svc.call(req).await;
                     }
                 }

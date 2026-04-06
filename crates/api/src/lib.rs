@@ -6,6 +6,7 @@ pub mod rate_limit;
 pub mod rate_limit_layer;
 pub mod handlers;
 pub mod ws;
+pub mod auth_api;
 
 use axum::{routing::{get, post}, Router, extract::Extension};
 use crate::config::ApiConfig;
@@ -16,6 +17,7 @@ use crate::rate_limit::RateLimiter;
 use crate::rate_limit_layer::RateLimitLayer;
 use crate::handlers::*;
 use crate::ws::*;
+use crate::auth_api::{auth_router, AuthCtx, AuthConfig, init_db};
 use hft_risk::engine::RiskEngine;
 use hft_risk::config::RiskConfig;
 use hft_execution::engine::ExecutionEngine;
@@ -70,7 +72,7 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         wallet,
         persistence,
     });
-    let api = Router::new()
+    let mut api = Router::new()
         .route("/v1/system/status", get(system_status))
         .route("/v1/trading/start", post(start_trading))
         .route("/v1/trading/stop", post(stop_trading))
@@ -83,6 +85,36 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .layer(RateLimitLayer::new(rate.clone()))
         .layer(Extension(hub.clone()))
         .with_state(st.clone());
+    if let Ok(db_url) = std::env::var("DATABASE_URL") {
+        if !db_url.is_empty() {
+            if let Ok(client) = init_db(&db_url).await {
+                let cfg = AuthConfig{
+                    jwt_exp: std::env::var("JWT_EXPIRATION_SECONDS").ok().and_then(|v| v.parse().ok()).unwrap_or(3600),
+                    jwt_iss: std::env::var("JWT_ISSUER").unwrap_or_else(|_| "trading-system".to_string()),
+                    jwt_aud: std::env::var("JWT_AUDIENCE").unwrap_or_else(|_| "trading-client".to_string()),
+                    session_ttl: std::env::var("SESSION_TTL_SECONDS").ok().and_then(|v| v.parse().ok()).unwrap_or(3600),
+                    password_cost: std::env::var("PASSWORD_HASH_COST").ok().and_then(|v| v.parse().ok()).unwrap_or(12),
+                    api_key_len: std::env::var("API_KEY_LENGTH").ok().and_then(|v| v.parse().ok()).unwrap_or(32),
+                    api_secret_len: std::env::var("API_SECRET_LENGTH").ok().and_then(|v| v.parse().ok()).unwrap_or(64),
+                    reset_token_expiry: std::env::var("RESET_TOKEN_EXPIRY_SECONDS").ok().and_then(|v| v.parse().ok()).unwrap_or(900),
+                    reset_token_len: std::env::var("RESET_TOKEN_LENGTH").ok().and_then(|v| v.parse().ok()).unwrap_or(64),
+                };
+                let ctx = Arc::new(AuthCtx{ db: Arc::new(client), jwt: jwt.clone(), cfg });
+                api = api.merge(auth_router().layer(Extension(ctx)));
+                if let Some(interval) = std::env::var("SESSION_CLEANUP_INTERVAL").ok().and_then(|v| v.parse().ok()) {
+                    let db_url2 = db_url.clone();
+                    tokio::spawn(async move {
+                        let Ok(client) = init_db(&db_url2).await else { return };
+                        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(interval));
+                        loop {
+                            ticker.tick().await;
+                            let _ = client.execute("UPDATE sessions SET is_active=false WHERE expires_at < now()", &[]).await;
+                        }
+                    });
+                }
+            }
+        }
+    }
     let addr = format!("{}:{}", cfg.host, cfg.port);
     let listener = TcpListener::bind(addr).await?;
     info!("api_server_listening");

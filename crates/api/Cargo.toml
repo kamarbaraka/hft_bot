@@ -24,6 +24,11 @@ hft_persistence = { path = "../persistence", package = "persistence" }
 hft_strategy = { path = "../strategy", package = "strategy" }
 dotenvy = "0.15"
 futures-util = "0.3"
+tokio-postgres = { version = "0.7", features = ["runtime", "with-uuid-1"] }
+argon2 = "0.5"
+rand = "0.8"
+time = "0.3"
+chrono = { version = "0.4", features = ["serde"] }
 
 [[bin]]
 name = "api_server"

@@ -253,6 +253,59 @@ Structured JSON logs include `request_id` (propagated via `X-Request-ID` header)
 - [ ] **Quality**: `cargo clippy` and `cargo fmt` passing with zero warnings.
 - [ ] **Persistence**: Events are logged to `./data/sessions` and syncable to PostgreSQL.
 
+## Authentication
+
+### Environment
+- JWT_SECRET: HS256 signing secret
+- JWT_EXPIRATION_SECONDS: Token lifetime in seconds
+- JWT_ISSUER: Issuer claim
+- JWT_AUDIENCE: Audience claim
+- SESSION_TTL_SECONDS: Session lifetime in seconds
+- PASSWORD_HASH_COST: Argon2 cost factor
+- API_KEY_LENGTH, API_SECRET_LENGTH: API credentials length
+- RESET_TOKEN_EXPIRY_SECONDS, RESET_TOKEN_LENGTH
+- DATABASE_URL: Postgres DSN
+
+### Migrations
+- Apply schema:
+  - psql "$DATABASE_URL" -f crates/persistence/migrations/V002__auth.sql
+
+### Endpoints
+- POST /v1/auth/register
+  - Request: {"email":"user@example.com","password":"StrongPassword123!"}
+  - Response 201: {"user_id":"uuid","api_key":"...","api_secret":"..."}
+- POST /v1/auth/token
+  - Request: {"api_key":"...","secret":"..."}
+  - Response 200: {"access_token":"jwt","expires_in":3600,"token_type":"Bearer"}
+- POST /v1/auth/revoke
+  - Headers: Authorization: Bearer <jwt>
+  - Response 200: {"status":"revoked"}
+  - Ownership enforced: only the token owner can revoke
+- POST /v1/auth/rotate-secret
+  - Headers: Authorization: Bearer <jwt>
+  - Response 200: {"api_key":"...","api_secret":"new_secret"}
+- POST /v1/auth/change-password
+  - Headers: Authorization: Bearer <jwt>
+  - Request: {"current_password":"OldPassword123!","new_password":"NewPassword456!"}
+  - Response 200: {"status":"password_updated"}
+- POST /v1/auth/forgot-password
+  - Request: {"email":"user@example.com"}
+  - Response 200: {"status":"if_account_exists_email_sent"}
+- POST /v1/auth/reset-password
+  - Request: {"token":"reset_token","new_password":"NewPassword456!"}
+  - Response 200: {"status":"password_reset_success"}
+
+### Error Format
+- {"error":{"code":"ERROR_CODE","message":"Human readable message"}}
+
+### Examples
+- Register
+  - curl -X POST http://localhost:8080/v1/auth/register -H "Content-Type: application/json" -d '{"email":"user@example.com","password":"StrongPassword123!"}'
+- Login
+  - curl -X POST http://localhost:8080/v1/auth/token -H "Content-Type: application/json" -d '{"api_key":"key","secret":"secret"}'
+- Revoke (ownership enforced)
+  - curl -X POST http://localhost:8080/v1/auth/revoke -H "Authorization: Bearer <token>"
+
 ## Author
 
 - Name: Samson Kahindi Baraka
