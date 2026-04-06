@@ -9,7 +9,7 @@ pub struct KeyManager {
 
 impl KeyManager {
     pub fn new(key_base58: &str) -> Result<Self> {
-        let mut key_bytes = bs58::decode(key_base58)
+        let key_bytes = bs58::decode(key_base58)
             .into_vec()
             .map_err(|_| WalletError::Config("Invalid WALLET_PRIVATE_KEY format"))?;
         

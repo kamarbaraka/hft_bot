@@ -43,7 +43,7 @@ where
             req_id = v.to_str().ok().map(|s| s.to_string());
         }
         let rid = req_id.unwrap_or_else(|| Uuid::new_v4().to_string());
-        let span = info_span!("req", request_id = rid.as_str(), method = %req.method(), uri = %req.uri());
+        let _span = info_span!("req", request_id = rid.as_str(), method = %req.method(), uri = %req.uri());
         req.extensions_mut().insert(rid.clone());
         let mut svc = self.inner.clone();
         Box::pin(async move {

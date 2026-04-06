@@ -1,6 +1,4 @@
 use axum::{routing::post, Router, Json, response::IntoResponse, http::StatusCode, Extension};
-use axum::extract::Request;
-use axum::body::Body;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use rand::{distributions::Alphanumeric, Rng};
@@ -11,6 +9,7 @@ use jsonwebtoken::{encode, Header, EncodingKey};
 use crate::auth::{Claims, JwtState};
 use uuid::Uuid;
 use hft_core::metrics;
+use tracing::error;
 
 #[derive(Clone)]
 pub struct AuthConfig {
@@ -109,7 +108,13 @@ async fn register(Extension(ctx): Extension<Arc<AuthCtx>>, Json(req): Json<Regis
     if !req.email.contains('@') || req.password.len() < 8 {
         return err("INVALID_REQUEST", "Invalid email or weak password", StatusCode::BAD_REQUEST);
     }
-    let row = ctx.db.query_opt("SELECT id FROM users WHERE email = $1", &[&req.email]).await.ok().flatten();
+    let row = match ctx.db.query_opt("SELECT id FROM users WHERE email = $1", &[&req.email]).await {
+        Ok(v) => v,
+        Err(e) => {
+            error!("db_select_user_failed: {}", e);
+            return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
     if row.is_some() {
         return err("USER_ALREADY_EXISTS", "User already exists", StatusCode::CONFLICT);
     }
@@ -119,15 +124,37 @@ async fn register(Extension(ctx): Extension<Arc<AuthCtx>>, Json(req): Json<Regis
     let api_key = gen_str(ctx.cfg.api_key_len);
     let api_secret_raw = gen_str(ctx.cfg.api_secret_len);
     let api_secret_hash = Argon2::default().hash_password(api_secret_raw.as_bytes(), &salt).unwrap().to_string();
-    let _ = ctx.db.execute("INSERT INTO users (id,email,password_hash,active) VALUES ($1,$2,$3,true)", &[&user_id, &req.email, &ph]).await;
-    let _ = ctx.db.execute("INSERT INTO api_keys (user_id,api_key,secret_hash,active) VALUES ($1,$2,$3,true)", &[&user_id, &api_key, &api_secret_hash]).await;
+    if let Err(e) = ctx.db.batch_execute("BEGIN").await {
+        error!("db_tx_begin_failed: {}", e);
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    if let Err(e) = ctx.db.execute("INSERT INTO users (id,email,password_hash,active) VALUES ($1,$2,$3,true)", &[&user_id, &req.email, &ph]).await {
+        error!("insert_user_failed: {}", e);
+        let _ = ctx.db.batch_execute("ROLLBACK").await;
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    if let Err(e) = ctx.db.execute("INSERT INTO api_keys (user_id,api_key,secret_hash,active) VALUES ($1,$2,$3,true)", &[&user_id, &api_key, &api_secret_hash]).await {
+        error!("insert_api_key_failed: {}", e);
+        let _ = ctx.db.batch_execute("ROLLBACK").await;
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    if let Err(e) = ctx.db.batch_execute("COMMIT").await {
+        error!("db_tx_commit_failed: {}", e);
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
     metrics::inc("auth.register.ok");
     (StatusCode::CREATED, Json(RegisterResp{ user_id: user_id.to_string(), api_key, api_secret: api_secret_raw })).into_response()
 }
 
 async fn token(Extension(ctx): Extension<Arc<AuthCtx>>, Json(req): Json<TokenReq>) -> axum::response::Response {
-    let row = ctx.db.query_opt("SELECT user_id, secret_hash FROM api_keys WHERE api_key = $1 AND active = true", &[&req.api_key]).await;
-    let Some(row) = row.ok().flatten() else {
+    let row = match ctx.db.query_opt("SELECT user_id, secret_hash FROM api_keys WHERE api_key = $1 AND active = true", &[&req.api_key]).await {
+        Ok(v) => v,
+        Err(e) => {
+            error!("db_select_api_key_failed: {}", e);
+            return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
+    let Some(row) = row else {
         metrics::inc("auth.token.fail");
         return err("UNAUTHORIZED", "Invalid credentials", StatusCode::UNAUTHORIZED);
     };
@@ -144,8 +171,15 @@ async fn token(Extension(ctx): Extension<Arc<AuthCtx>>, Json(req): Json<TokenReq
     let jti = Uuid::new_v4().to_string();
     let claims = Claims{ sub: user_id.to_string(), exp: exp as usize, permissions: vec![], iss: Some(ctx.cfg.jwt_iss.clone()), aud: Some(ctx.cfg.jwt_aud.clone()), jti: Some(jti.clone()) };
     let token = encode(&Header::default(), &claims, &EncodingKey::from_secret(ctx.jwt.secret.as_bytes())).unwrap();
-    let expires_at: i64 = (now + ctx.cfg.session_ttl) as i64;
-    let _ = ctx.db.execute("INSERT INTO sessions (id,user_id,issued_at,expires_at,is_active,is_revoked) VALUES ($1,$2,now(), to_timestamp($3), true, false)", &[&Uuid::parse_str(&jti).unwrap(), &user_id, &expires_at]).await;
+    let expires_at: f64 = (now + ctx.cfg.session_ttl) as f64;
+    let sid_uuid = Uuid::parse_str(&jti).unwrap();
+    if let Err(e) = ctx.db.execute(
+        "INSERT INTO user_sessions (id,user_id,issued_at,expires_at,is_active,is_revoked) VALUES ($1, $2, now(), to_timestamp($3), true, false)",
+        &[&sid_uuid, &user_id, &expires_at]
+    ).await {
+        error!("insert_user_session_failed: {}", e);
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
     metrics::inc("auth.token.ok");
     Json(TokenResp{ access_token: token, expires_in: ctx.cfg.jwt_exp, token_type: "Bearer".to_string() }).into_response()
 }
@@ -157,7 +191,13 @@ async fn revoke(Extension(ctx): Extension<Arc<AuthCtx>>, Identity{ user_id, jti 
     if uid.is_none() || sid.is_none() {
         return err("UNAUTHORIZED", "Invalid or expired token", StatusCode::UNAUTHORIZED);
     }
-    let row = ctx.db.query_opt("SELECT user_id,is_active,is_revoked FROM sessions WHERE id=$1", &[&sid.unwrap()]).await.ok().flatten();
+    let row = match ctx.db.query_opt("SELECT user_id,is_active,is_revoked FROM user_sessions WHERE id=$1", &[&sid.unwrap()]).await {
+        Ok(v) => v,
+        Err(e) => {
+            error!("db_select_user_session_failed: {}", e);
+            return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
     let Some(row) = row else {
         return err("UNAUTHORIZED", "Invalid or expired token", StatusCode::UNAUTHORIZED);
     };
@@ -170,12 +210,21 @@ async fn revoke(Extension(ctx): Extension<Arc<AuthCtx>>, Identity{ user_id, jti 
     if !is_active || is_revoked {
         return err("INVALID_REQUEST", "Token already revoked or inactive", StatusCode::BAD_REQUEST);
     }
-    let _ = ctx.db.execute("UPDATE sessions SET is_revoked=true,is_active=false WHERE id=$1 AND user_id=$2", &[&Uuid::parse_str(&jti).unwrap(), &Uuid::parse_str(&user_id).unwrap()]).await;
+    if let Err(e) = ctx.db.execute("UPDATE user_sessions SET is_revoked=true,is_active=false WHERE id=$1 AND user_id=$2", &[&sid.unwrap(), &uid.unwrap()]).await {
+        error!("update_user_session_failed: {}", e);
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
     Json(serde_json::json!({ "status":"revoked" })).into_response()
 }
 
 async fn rotate_secret(Extension(ctx): Extension<Arc<AuthCtx>>, Identity{ user_id, .. }: Identity) -> axum::response::Response {
-    let row = ctx.db.query_opt("SELECT api_key FROM api_keys WHERE user_id=$1 AND active=true LIMIT 1", &[&Uuid::parse_str(&user_id).unwrap()]).await.ok().flatten();
+    let row = match ctx.db.query_opt("SELECT api_key FROM api_keys WHERE user_id=$1 AND active=true LIMIT 1", &[&Uuid::parse_str(&user_id).unwrap()]).await {
+        Ok(v) => v,
+        Err(e) => {
+            error!("db_select_api_key_for_rotate_failed: {}", e);
+            return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
     let Some(row) = row else {
         return err("UNAUTHORIZED", "Authentication required", StatusCode::UNAUTHORIZED);
     };
@@ -183,7 +232,10 @@ async fn rotate_secret(Extension(ctx): Extension<Arc<AuthCtx>>, Identity{ user_i
     let salt = SaltString::generate(&mut rand::thread_rng());
     let new_secret = gen_str(ctx.cfg.api_secret_len);
     let new_hash = Argon2::default().hash_password(new_secret.as_bytes(), &salt).unwrap().to_string();
-    let _ = ctx.db.execute("UPDATE api_keys SET secret_hash=$1 WHERE user_id=$2 AND api_key=$3", &[&new_hash, &Uuid::parse_str(&user_id).unwrap(), &api_key]).await;
+    if let Err(e) = ctx.db.execute("UPDATE api_keys SET secret_hash=$1 WHERE user_id=$2 AND api_key=$3", &[&new_hash, &Uuid::parse_str(&user_id).unwrap(), &api_key]).await {
+        error!("update_api_key_secret_failed: {}", e);
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
     Json(serde_json::json!({ "api_key": api_key, "api_secret": new_secret })).into_response()
 }
 
@@ -195,20 +247,35 @@ async fn forgot_password(Extension(ctx): Extension<Arc<AuthCtx>>, Json(req): Jso
     if !req.email.contains('@') {
         return err("INVALID_REQUEST", "Invalid email format", StatusCode::BAD_REQUEST);
     }
-    let row = ctx.db.query_opt("SELECT id FROM users WHERE email=$1 AND active=true", &[&req.email]).await.ok().flatten();
+    let row = match ctx.db.query_opt("SELECT id FROM users WHERE email=$1 AND active=true", &[&req.email]).await {
+        Ok(v) => v,
+        Err(e) => {
+            error!("db_select_user_for_reset_failed: {}", e);
+            return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
     if let Some(row) = row {
         let user_id: Uuid = row.get(0);
         let token_raw = gen_str(ctx.cfg.reset_token_len);
         let salt = SaltString::generate(&mut rand::thread_rng());
         let token_hash = Argon2::default().hash_password(token_raw.as_bytes(), &salt).unwrap().to_string();
-        let exp = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + ctx.cfg.reset_token_expiry) as i64;
-        let _ = ctx.db.execute("INSERT INTO reset_tokens (user_id, token_hash, expires_at, used) VALUES ($1,$2,to_timestamp($3),false)", &[&user_id, &token_hash, &exp]).await;
+        let exp: f64 = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + ctx.cfg.reset_token_expiry) as f64;
+        if let Err(e) = ctx.db.execute("INSERT INTO reset_tokens (user_id, token_hash, expires_at, used) VALUES ($1,$2,to_timestamp($3),false)", &[&user_id, &token_hash, &exp]).await {
+            error!("insert_reset_token_failed: {}", e);
+            return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+        }
     }
     Json(serde_json::json!({ "status":"if_account_exists_email_sent" })).into_response()
 }
 
 async fn reset_password(Extension(ctx): Extension<Arc<AuthCtx>>, Json(req): Json<ResetReq>) -> axum::response::Response {
-    let row = ctx.db.query_opt("SELECT id,user_id,token_hash,expires_at,used FROM reset_tokens WHERE used=false ORDER BY created_at DESC LIMIT 1", &[]).await.ok().flatten();
+    let row = match ctx.db.query_opt("SELECT id,user_id,token_hash,expires_at,used FROM reset_tokens WHERE used=false ORDER BY created_at DESC LIMIT 1", &[]).await {
+        Ok(v) => v,
+        Err(e) => {
+            error!("db_select_reset_token_failed: {}", e);
+            return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
     let Some(row) = row else {
         return err("INVALID_TOKEN", "Token is invalid or expired", StatusCode::BAD_REQUEST);
     };
@@ -231,8 +298,14 @@ async fn reset_password(Extension(ctx): Extension<Arc<AuthCtx>>, Json(req): Json
     }
     let salt = SaltString::generate(&mut rand::thread_rng());
     let new_hash = Argon2::default().hash_password(req.new_password.as_bytes(), &salt).unwrap().to_string();
-    let _ = ctx.db.execute("UPDATE users SET password_hash=$1 WHERE id=$2", &[&new_hash, &user_id]).await;
-    let _ = ctx.db.execute("UPDATE reset_tokens SET used=true WHERE id=$1", &[&id]).await;
+    if let Err(e) = ctx.db.execute("UPDATE users SET password_hash=$1 WHERE id=$2", &[&new_hash, &user_id]).await {
+        error!("update_user_password_failed: {}", e);
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    if let Err(e) = ctx.db.execute("UPDATE reset_tokens SET used=true WHERE id=$1", &[&id]).await {
+        error!("update_reset_token_failed: {}", e);
+        return err("INTERNAL_ERROR", "Database error", StatusCode::INTERNAL_SERVER_ERROR);
+    }
     Json(serde_json::json!({ "status":"password_reset_success" })).into_response()
 }
 

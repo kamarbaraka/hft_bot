@@ -1,0 +1,2 @@
+{"type":"Risk","data":{"Approved":{"ts":1000,"symbol":1,"action":"Buy","score":0.9,"size_frac":0.1}}}
+{"type":"Trade","data":{"id":{"symbol":1,"ts":1000,"action":"Buy"},"state":"Signed","signature":null,"retried":0}}

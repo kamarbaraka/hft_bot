@@ -3,7 +3,7 @@ use crate::config::ExecutionConfig;
 use crate::error::{ExecutionError, Result};
 use crate::rpc::{FakeRpc, RpcClient};
 use crate::signer::{MockSigner, Signer};
-use crate::types::{ExecutionOutcome, ExecutionRequest, SignedTx, TxId, TxState};
+use crate::types::{ExecutionOutcome, TxId, TxState};
 use ahash::AHashSet;
 use hft_core::metrics;
 use hft_strategy::types::Decision;
@@ -53,7 +53,6 @@ impl<Rpc: RpcClient, S: Signer, B: TxBuilder> ExecutionEngine<Rpc, S, B> {
     pub fn spawn(mut self) -> tokio::task::JoinHandle<()> {
         tokio::spawn(async move {
             let mut idem: AHashSet<(u32, u64, u8)> = AHashSet::with_capacity(self.cfg.idempotency_cache);
-            let mut backoff0 = self.cfg.backoff_min_ms;
             loop {
                 let mut rx = match self.attach_rx.recv().await {
                     Some(r) => r,
@@ -88,7 +87,6 @@ impl<Rpc: RpcClient, S: Signer, B: TxBuilder> ExecutionEngine<Rpc, S, B> {
                         }
                     }
                     metrics::latency("exec.latency", start.elapsed());
-                    backoff0 = self.cfg.backoff_min_ms;
                 }
             }
         })

@@ -1,4 +1,4 @@
-use axum::{http::{Request, StatusCode}, response::Response};
+use axum::{http::Request, response::Response};
 use tower::{Layer, Service};
 use std::{task::{Context, Poll}, pin::Pin};
 use crate::rate_limit::RateLimiter;

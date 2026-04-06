@@ -108,7 +108,7 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                         let mut ticker = tokio::time::interval(std::time::Duration::from_secs(interval));
                         loop {
                             ticker.tick().await;
-                            let _ = client.execute("UPDATE sessions SET is_active=false WHERE expires_at < now()", &[]).await;
+                            let _ = client.execute("UPDATE user_sessions SET is_active=false WHERE expires_at < now()", &[]).await;
                         }
                     });
                 }

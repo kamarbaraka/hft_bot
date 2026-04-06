@@ -1,4 +1,4 @@
-use crate::error::{ExecutionError, Result};
+use crate::error::Result;
 
 pub trait Signer: Send + Sync + 'static {
     fn sign(&self, message: &[u8]) -> Result<Vec<u8>>;
