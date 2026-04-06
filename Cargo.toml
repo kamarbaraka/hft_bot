@@ -7,5 +7,21 @@ edition = "2024"
 hft_core = { path = "crates/core", package = "core" }
 tracing = "0.1"
 
+[dev-dependencies]
+hft_market_data = { path = "crates/market-data", package = "market_data" }
+hft_signal = { path = "crates/signal", package = "signal" }
+hft_strategy = { path = "crates/strategy", package = "strategy" }
+hft_execution = { path = "crates/execution", package = "execution" }
+hft_risk = { path = "crates/risk", package = "risk" }
+hft_wallet = { path = "crates/wallet", package = "wallet" }
+hft_persistence = { path = "crates/persistence", package = "persistence" }
+hft_networking = { path = "crates/networking", package = "networking" }
+hft_observability = { path = "crates/observability", package = "observability" }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1.0"
+uuid = "1.0"
+chrono = "0.4"
+solana-sdk = "1.18"
+bs58 = "0.5"
 [workspace]
 members = [".", "crates/core", "crates/market-data", "crates/signal", "crates/strategy", "crates/execution", "crates/risk", "crates/wallet", "crates/persistence", "crates/networking", "crates/observability"]
