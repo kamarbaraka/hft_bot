@@ -141,6 +141,19 @@ impl RiskEngine {
         metrics::latency("risk.latency", start.elapsed());
     }
 
+    pub fn evaluate_bench(&self, d: Decision) -> RiskVerdict {
+        let mut st = State {
+            halted: false,
+            pnl: 0.0,
+            total_exposure: 0.0,
+            symbols: vec![SymbolState { exposure: 0.0, last_ts: 0, last_buy_ts: 0, last_sell_ts: 0 }; self.cfg.max_symbols],
+            tokens: self.cfg.order_burst,
+            last_refill_ts: 0,
+            last_seen_ts: 0,
+        };
+        self.evaluate(&mut st, d)
+    }
+
     fn evaluate(&self, st: &mut State, d: Decision) -> RiskVerdict {
         if !self.cfg.enabled {
             return RiskVerdict::Approved(d);

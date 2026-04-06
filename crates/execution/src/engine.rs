@@ -93,6 +93,10 @@ impl<Rpc: RpcClient, S: Signer, B: TxBuilder> ExecutionEngine<Rpc, S, B> {
             }
         })
     }
+    pub async fn process_decision_bench(&self, d: Decision) -> Result<ExecutionOutcome> {
+        self.process_decision(d).await
+    }
+
     async fn process_decision(&self, d: Decision) -> Result<ExecutionOutcome> {
         if !d.valid() || d.size_frac <= 0.0 {
             return Err(ExecutionError::InvalidInput("decision"));
