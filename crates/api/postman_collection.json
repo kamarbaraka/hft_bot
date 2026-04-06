@@ -1,0 +1,76 @@
+{
+  "info": {
+    "name": "Solana HFT API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "System Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{JWT}}" }
+        ],
+        "url": { "raw": "{{BASE_URL}}/v1/system/status", "host": ["{{BASE_URL}}"], "path": ["v1","system","status"] }
+      }
+    },
+    {
+      "name": "Start Trading",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{JWT}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"capital\":1000,\"strategy\":\"default\"}" },
+        "url": { "raw": "{{BASE_URL}}/v1/trading/start", "host": ["{{BASE_URL}}"], "path": ["v1","trading","start"] }
+      }
+    },
+    {
+      "name": "Stop Trading",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{JWT}}" }
+        ],
+        "url": { "raw": "{{BASE_URL}}/v1/trading/stop", "host": ["{{BASE_URL}}"], "path": ["v1","trading","stop"] }
+      }
+    },
+    {
+      "name": "Portfolio",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{JWT}}" }
+        ],
+        "url": { "raw": "{{BASE_URL}}/v1/portfolio", "host": ["{{BASE_URL}}"], "path": ["v1","portfolio"] }
+      }
+    },
+    {
+      "name": "Trades",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{JWT}}" }
+        ],
+        "url": { "raw": "{{BASE_URL}}/v1/trades", "host": ["{{BASE_URL}}"], "path": ["v1","trades"] }
+      }
+    },
+    {
+      "name": "Withdraw",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{JWT}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"amount\":100,\"address\":\"wallet_address\"}" },
+        "url": { "raw": "{{BASE_URL}}/v1/wallet/withdraw", "host": ["{{BASE_URL}}"], "path": ["v1","wallet","withdraw"] }
+      }
+    }
+  ],
+  "variable": [
+    { "key": "BASE_URL", "value": "http://localhost:8080" },
+    { "key": "JWT", "value": "" }
+  ]
+}

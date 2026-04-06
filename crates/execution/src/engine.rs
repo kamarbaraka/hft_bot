@@ -148,6 +148,7 @@ fn key_into_id(k: (u32, u64, u8)) -> TxId {
     TxId { symbol: k.0, ts: k.1, action }
 }
 
+#[derive(Clone)]
 pub struct ExecutionHandle {
     tx_outcomes: broadcast::Sender<ExecutionOutcome>,
     attach_tx: mpsc::UnboundedSender<mpsc::Receiver<Decision>>,

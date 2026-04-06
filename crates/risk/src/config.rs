@@ -40,6 +40,25 @@ const K_CB_DRAWDOWN: &str = "RISK_CIRCUIT_BREAKER_DRAWDOWN_PCT";
 const K_INITIAL_BAL: &str = "RISK_INITIAL_BALANCE";
 const K_QUEUE_CAP: &str = "RISK_QUEUE_CAPACITY";
 
+impl Default for RiskConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            max_symbols: 1024,
+            max_pos_size_pct: 0.1,
+            max_asset_exposure_pct: 0.5,
+            max_total_exposure_pct: 0.8,
+            orders_per_sec: 10,
+            order_burst: 10,
+            duplicate_window_ticks: 2,
+            market_max_staleness_ms: 5_000,
+            circuit_breaker_drawdown_pct: 0.1,
+            initial_balance: 10_000.0,
+            queue_capacity: 8192,
+        }
+    }
+}
+
 impl RiskConfig {
     pub fn load_from_env<E: Env>(env: &E) -> Result<Self> {
         let enabled = env.get(K_ENABLED).map(|s| parse_bool(K_ENABLED, &s)).transpose()?.unwrap_or(true);

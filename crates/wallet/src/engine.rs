@@ -18,6 +18,7 @@ pub struct WalletEngine {
     cmd_tx: mpsc::UnboundedSender<WalletCommand>,
 }
 
+#[derive(Clone)]
 pub struct WalletHandle {
     tx_events: broadcast::Sender<WalletEvent>,
     cmd_tx: mpsc::UnboundedSender<WalletCommand>,

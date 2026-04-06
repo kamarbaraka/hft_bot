@@ -17,6 +17,7 @@ pub struct PersistenceEngine {
     writer: Option<BufWriter<File>>,
 }
 
+#[derive(Clone)]
 pub struct PersistenceHandle {
     event_tx: mpsc::UnboundedSender<PersistEvent>,
 }

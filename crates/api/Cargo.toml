@@ -1,0 +1,37 @@
+[package]
+name = "hft_api"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = { version = "0.7", features = ["ws", "http1"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tower = "0.5"
+tower-http = { version = "0.5", features = ["trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "json"] }
+jsonwebtoken = "9"
+uuid = { version = "1.7", features = ["v4"] }
+dashmap = "5"
+headers = "0.4"
+hft_core = { path = "../core", package = "core" }
+hft_risk = { path = "../risk", package = "risk" }
+hft_execution = { path = "../execution", package = "execution" }
+hft_wallet = { path = "../wallet", package = "wallet" }
+hft_persistence = { path = "../persistence", package = "persistence" }
+hft_strategy = { path = "../strategy", package = "strategy" }
+dotenvy = "0.15"
+futures-util = "0.3"
+
+[[bin]]
+name = "api_server"
+path = "src/main.rs"
+
+[dev-dependencies]
+reqwest = { version = "0.11", features = ["json"] }
+tokio = { version = "1", features = ["full", "test-util"] }
+solana-sdk = "1.18"
+bs58 = "0.5"
+serde_json = "1.0"

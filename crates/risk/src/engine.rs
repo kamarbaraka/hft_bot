@@ -18,6 +18,7 @@ pub struct RiskEngine {
     ctrl_tx: mpsc::UnboundedSender<mpsc::Receiver<RiskControl>>,
 }
 
+#[derive(Clone)]
 pub struct RiskHandle {
     tx_verdicts: broadcast::Sender<RiskVerdict>,
     attach_tx: mpsc::UnboundedSender<mpsc::Receiver<Decision>>,
@@ -253,6 +254,11 @@ impl RiskHandle {
     }
     pub fn attach_control_source(&self, rx: mpsc::Receiver<RiskControl>) -> Result<()> {
         self.ctrl_tx.send(rx).map_err(|_| crate::error::RiskError::ChannelClosed)
+    }
+    pub fn send_control(&self, ctrl: RiskControl) -> Result<()> {
+        let (tx, rx) = mpsc::channel(1);
+        let _ = tx.try_send(ctrl);
+        self.attach_control_source(rx)
     }
 }
 

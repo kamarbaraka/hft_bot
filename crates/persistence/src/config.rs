@@ -13,6 +13,20 @@ pub struct PersistenceConfig {
     pub sync_retry_count: u32,
 }
 
+impl Default for PersistenceConfig {
+    fn default() -> Self {
+        Self {
+            session_storage_path: PathBuf::from("./data/sessions"),
+            db_url: "postgres://localhost/hft".to_string(),
+            buffer_size: 1024 * 1024,
+            flush_interval_ms: 1000,
+            max_file_size_bytes: 100 * 1024 * 1024,
+            sync_batch_size: 1000,
+            sync_retry_count: 3,
+        }
+    }
+}
+
 impl PersistenceConfig {
     pub fn load_from_env() -> Result<Self> {
         let session_storage_path = env::var("PERSISTENCE_STORAGE_PATH")

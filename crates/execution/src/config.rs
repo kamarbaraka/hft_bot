@@ -34,6 +34,22 @@ const K_CONFIRM: &str = "EXE_CONFIRM";
 const K_MAX_INFLIGHT: &str = "EXE_MAX_INFLIGHT";
 const K_IDEMPOTENCY_CACHE: &str = "EXE_IDEMPOTENCY_CACHE";
 
+impl Default for ExecutionConfig {
+    fn default() -> Self {
+        Self {
+            rpc_endpoints: vec!["http://localhost:8899".to_string()],
+            queue_capacity: 4096,
+            max_retries: 3,
+            timeout_ms: 1500,
+            backoff_min_ms: 50,
+            backoff_max_ms: 1000,
+            confirm: true,
+            max_inflight: 64,
+            idempotency_cache: 8192,
+        }
+    }
+}
+
 impl ExecutionConfig {
     pub fn load_from_env<E: Env>(env: &E) -> Result<Self> {
         let rpc_endpoints = env.get(K_RPC_ENDPOINTS).map(parse_csv).unwrap_or_default();

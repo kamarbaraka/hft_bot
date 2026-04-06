@@ -9,6 +9,17 @@ pub struct WalletConfig {
     pub timeout_ms: u64,
 }
 
+impl Default for WalletConfig {
+    fn default() -> Self {
+        Self {
+            key_base58: "5M9qvFidD9S3v5V6z8S7z8S7z8S7z8S7z8S7z8S7z8S7z8S7z8S7z8S7z8S7z8S7z8S7".to_string(), // dummy but closer to 64 bytes
+            rpc_url: "http://localhost:8899".to_string(),
+            balance_refresh_ms: 5000,
+            timeout_ms: 2000,
+        }
+    }
+}
+
 impl WalletConfig {
     pub fn load_from_env() -> Result<Self> {
         let key_base58 = env::var("WALLET_PRIVATE_KEY")
